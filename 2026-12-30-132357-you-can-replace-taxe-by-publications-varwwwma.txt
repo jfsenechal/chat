@@ -1,0 +1,1226 @@
+ ▐▛███▛█   Claude Code v2.1.358
+▝▜██████▀  Opus 5.5 · Claude Pro
+ ▝▝   ▝▝   /var/www/marche-converse
+
+
+∷ Conversation compacted (ctrl+o to see history)
+
+
+● Guests can now use /chat without signing in. Signed-in users still work as
+  before. All 56 tests pass.
+
+  Changes:
+  - routes/bot.php: the assistant bot now has ->allowGuests(). This applies to
+    this bot only; the global CONVERSE_WEB_GUESTS setting stays off.
+  - routes/web.php: /chat and /chat/new no longer require login.
+  - bootstrap/app.php: I removed the redirect to the Filament login page I'd
+    added last time, since nothing uses it now.
+  - tests/Feature/ChatPageTest.php: the guest-redirect test is replaced by one
+    where a guest gets an answer, and a different guest then sees an empty chat.
+    I checked that this test fails when both requests share a session, so it
+    really catches a leak between visitors.
+
+  How guests behave:
+  - Conversations follow the browser session. A guest who clears cookies, or
+    whose session expires (after 120 minutes, SESSION_LIFETIME), starts a new
+    conversation.
+  - Rate limits: guests on one IP address share 30 messages a minute between
+    them. Each signed-in user gets 10 a minute and at most 3 answers running at
+    once.
+  - Cost: anyone who finds the page can now spend your OpenAI credits. Keep an
+    eye on usage once it's public.
+
+  To try it:
+  composer run dev
+  then open /chat. You don't need db:seed or a login any more.
+
+✻ Worked for 40s · done 10:40
+  ⎿  Referenced file resources/js/pages/chat.tsx
+  ⎿  Referenced file app/Enums/MarcheSite.php
+  ⎿  Referenced file app/Ai/Agents/Assistant.php
+  ⎿  Referenced file app/Services/TaxService.php
+  ⎿  Referenced file app/Services/TextSearchService.php
+  ⎿  Skills restored (testing-best-practices, ai-sdk-development, 
+     converse-development)
+
+∷ Compacted while idle, before the prompt cache expired · turn off with 
+  "idleCompaction": false in settings.json
+
+❯ you can replace taxe by publications  /var/www/marche-wp/wp-content/themes/ma 
+  rchebe/Repository/PublicationRepository.php                                   
+
+  Listed 1 directory (ctrl+o to expand)
+
+● Bash(cd /var/www/marche-wp/wp-content/themes/marchebe; cat
+      Lib/Deliberation/PublicationParser.php; grep -rln "PublicationRepository"
+      --include=*.php . | head; ls Lib…)
+  ⎿  <?php
+
+     namespace AcMarche\Theme\Lib\Deliberation;
+     … +105 lines (ctrl+o to expand)
+  ⎿  Shell cwd was reset to /var/www/marche-converse
+
+● Bash(cd /var/www/marche-wp/wp-content/themes/marchebe; grep -rn
+      "register_rest_route\|Publication" --include=*.php . | grep -v
+      "^./Repository/PublicationRepository.p…)
+  ⎿  Command/PublicationCommand.php:6:use AcMarche\Theme\Repository\Publica
+     tionRepository;
+     Command/PublicationCommand.php:19:class PublicationCommand extends Com
+     … +106 lines (ctrl+o to expand)
+  ⎿  Shell cwd was reset to /var/www/marche-converse
+
+● Bash(cd /tmp/claude-1002/s/512324396489/scratchpad; for p in 0 20; do curl -s
+      -o pub$p.html -w "%{http_code} %{size_download}\n" -A "Mozilla/5.0
+      (compatible; publica…)
+  ⎿  200 37950
+     200 37474
+     20
+     … +79 lines (ctrl+o to expand)
+  ⎿  Shell cwd was reset to /var/www/marche-converse
+
+● Bash(cd /tmp/claude-1002/s/512324396489/scratchpad; grep -o
+      'b_start:int=[0-9]*' pub0.html | sort -t= -k2 -n | tail -2; grep -o
+      '[^>]*suivant[^<]*' pub0.html | head…)
+  ⎿  b_start:int=120
+     b_start:int=120
+     20 éléments suivants
+     … +8 lines (ctrl+o to expand)
+  ⎿  Shell cwd was reset to /var/www/marche-converse
+
+● Currently: replacing the taxes tool with a publications tool that reads
+  deliberations.be (the same source as PublicationRepository). Writing the
+  service now.
+
+● Bash(php artisan make:class Services/PublicationService --no-interaction &&
+      php artisan make:tool SearchPublications --no-interaction && php artisan
+      make:test --pest…)
+  ⎿     INFO  Class [app/Services/PublicationService.php] created successfu
+     lly.
+     … +11 lines (ctrl+o to expand)
+  ⎿  Created app/Services/PublicationService.php +14
+       1 +<?php                                                          
+       2 +                                                               
+       3 +namespace App\Services;                                        
+       4 +                                                               
+       5 +class PublicationService                                       
+       6 +{                                                              
+       7 +    /**                                                        
+       8 +     * Create a new class instance.                            
+       9 +     */                                                        
+      10 +    public function __construct()                              
+      11 +    {                                                          
+      12 +        //                                                     
+      13 +    }                                                          
+      14 +}                                                              
+  ⎿  Created app/Ai/Tools/SearchPublications.php +37
+       1 +<?php                                                          
+       2 +                                                               
+       3 +namespace App\Ai\Tools;                                        
+       4 +                                                               
+       5 +use Illuminate\Contracts\JsonSchema\JsonSchema;                
+       6 +use Laravel\Ai\Contracts\Tool;                                 
+       7 +use Laravel\Ai\Tools\Request;                                  
+       8 +use Stringable;                                                
+       9 +                                                               
+      10 +class SearchPublications implements Tool                       
+      11 +{                                                              
+      12 +    /**                                                        
+      13 +     * Get the description of the tool's purpose.              
+      14 +     */                                                        
+      15 +    public function description(): Stringable|string           
+      16 +    {                                                          
+      17 +        return 'A description of the tool.';                   
+      18 +    }                                                          
+      19 +                                                               
+      20 +    /**                                                        
+      21 +     * Execute the tool.                                       
+      22 +     */                                                        
+      23 +    public function handle(Request $request): Stringable|string
+      24 +    {                                                          
+      25 +        //                                                     
+      26 +    }                                                          
+      27 +                                                               
+      28 +    /**                                                        
+      29 +     * Get the tool's schema definition.                       
+      30 +     */                                                        
+      31 +    public function schema(JsonSchema $schema): array          
+      32 +    {                                                          
+      33 +        return [                                               
+      34 +            'value' => $schema->string()->required(),          
+      35 +        ];                                                     
+      36 +    }                                                          
+      37 +}                                                              
+  ⎿  Created tests/Feature/Services/PublicationServiceTest.php +7
+      1 +<?php                                                           
+      2 +                                                                
+      3 +test('example', function () {                                   
+      4 +    $response = $this->get('/');                                
+      5 +                                                                
+      6 +    $response->assertStatus(200);                               
+      7 +});                                                             
+
+● Write(app/Services/PublicationService.php)
+  ⎿  Added 143 lines, removed 4 lines
+        1  <?php
+        2 
+        3 +declare(strict_types=1);                                      
+        4 +                                                              
+        5  namespace App\Services;
+        6 
+        5 -class PublicationService                                      
+        7 +use DateTimeImmutable;                                        
+        8 +use Dom\Element;                                              
+        9 +use Dom\HTMLDocument;                                         
+       10 +use Illuminate\Support\Facades\Cache;                         
+       11 +use Illuminate\Support\Facades\Http;                          
+       12 +                                                              
+       13 +/**                                                           
+       14 + * Reads the legal publications (police orders, regulations...
+          +) of the town on deliberations.be.                            
+       15 + *                                                            
+       16 + * The site has no API: the listing HTML is parsed, 20 publica
+          +tions per page. The whole                                     
+       17 + * archive is crawled once a day, kept a week, and refreshed i
+          +n the background once stale.                                  
+       18 + */                                                           
+       19 +final class PublicationService                                
+       20  {
+       21 +    /** Guard in case the pagination never stops. */          
+       22 +    private const int MAX_PAGES = 100;                        
+       23 +                                                              
+       24 +    public function __construct(private readonly TextSearchSer
+          +vice $textSearch) {}                                          
+       25 +                                                              
+       26      /**
+        8 -     * Create a new class instance.                           
+       27 +     * The latest publications, or those matching the keywords
+          +.                                                             
+       28 +     *                                                        
+       29 +     * @return list<array{title: string, description: string, 
+          +date: ?string, nature: ?string, matiere: ?string, url: string}
+          +>                                                             
+       30       */
+       10 -    public function __construct()                             
+       31 +    public function search(?string $query = null, int $limit =
+          + 10): array                                                   
+       32      {
+       12 -        //                                                    
+       33 +        $publications = $this->publications();                
+       34 +                                                              
+       35 +        if ($query === null || mb_trim($query) === '') {      
+       36 +            return array_slice($publications, 0, $limit);     
+       37 +        }                                                     
+       38 +                                                              
+       39 +        return $this->textSearch->rank(                       
+       40 +            $publications,                                    
+       41 +            $query,                                           
+       42 +            fn (array $publication): string => implode(' ', [$
+          +publication['title'], $publication['description'], $publicatio
+          +n['nature'], $publication['matiere']]),                       
+       43 +            $limit,                                           
+       44 +        );                                                    
+       45      }
+       46 +                                                              
+       47 +    /**                                                       
+       48 +     * @return list<array{title: string, description: string, 
+          +date: ?string, nature: ?string, matiere: ?string, url: string}
+          +>                                                             
+       49 +     */                                                       
+       50 +    private function publications(): array                    
+       51 +    {                                                         
+       52 +        return Cache::flexible('marche.publications', [60 * 60
+          + * 24, 60 * 60 * 24 * 7], fn (): array => $this->fetchAll()); 
+       53 +    }                                                         
+       54 +                                                              
+       55 +    /**                                                       
+       56 +     * @return list<array{title: string, description: string, 
+          +date: ?string, nature: ?string, matiere: ?string, url: string}
+          +>                                                             
+       57 +     */                                                       
+       58 +    private function fetchAll(): array                        
+       59 +    {                                                         
+       60 +        $publications = [];                                   
+       61 +                                                              
+       62 +        for ($page = 0; $page < self::MAX_PAGES; $page++) {   
+       63 +            if ($page > 0) {                                  
+       64 +                usleep(config()->integer('marche.publications.
+          +delay_ms') * 1000);                                           
+       65 +            }                                                 
+       66 +                                                              
+       67 +            $html = Http::timeout(config()->integer('marche.ti
+          +meout'))                                                      
+       68 +                ->get(config()->string('marche.publications.ur
+          +l').'/@@faceted_query', ['b_start:int' => $page * 20])        
+       69 +                ->throw()                                     
+       70 +                ->body();                                     
+       71 +                                                              
+       72 +            $document = HTMLDocument::createFromString($html, 
+          +LIBXML_NOERROR);                                              
+       73 +            $cards = $this->parseCards($document);            
+       74 +                                                              
+       75 +            foreach ($cards as $card) {                       
+       76 +                // A publication can move to the next page whe
+          +n a new one arrives during the crawl.                         
+       77 +                $publications[$card['url']] = $card;          
+       78 +            }                                                 
+       79 +                                                              
+       80 +            if ($cards === [] || ! $this->hasNextPage($documen
+          +t)) {                                                         
+       81 +                break;                                        
+       82 +            }                                                 
+       83 +        }                                                     
+       84 +                                                              
+       85 +        $publications = array_values($publications);          
+       86 +        usort($publications, fn (array $a, array $b): int => [
+          +$b['date'] ?? '', $a['title']] <=> [$a['date'] ?? '', $b['titl
+          +e']]);                                                        
+       87 +                                                              
+       88 +        return $publications;                                 
+       89 +    }                                                         
+       90 +                                                              
+       91 +    /**                                                       
+       92 +     * @return list<array{title: string, description: string, 
+          +date: ?string, nature: ?string, matiere: ?string, url: string}
+          +>                                                             
+       93 +     */                                                       
+       94 +    private function parseCards(HTMLDocument $document): array
+       95 +    {                                                         
+       96 +        $publications = [];                                   
+       97 +                                                              
+       98 +        foreach ($document->querySelectorAll('.item-card') as 
+          +$card) {                                                      
+       99 +            $url = $card->querySelector('a.filled-link')?->get
+          +Attribute('href');                                            
+      100 +                                                              
+      101 +            if ($url === null || $url === '') {               
+      102 +                continue;                                     
+      103 +            }                                                 
+      104 +                                                              
+      105 +            $metadata = [];                                   
+      106 +                                                              
+      107 +            foreach ($card->querySelectorAll('.item-metadata-r
+          +ow') as $row) {                                               
+      108 +                $label = $this->text($row->querySelector('.ite
+          +m-metadata-label'));                                          
+      109 +                                                              
+      110 +                if ($label !== '') {                          
+      111 +                    $metadata[$label] = $this->text($row->quer
+          +ySelector('span'));                                           
+      112 +                }                                             
+      113 +            }                                                 
+      114 +                                                              
+      115 +            $publications[] = [                               
+      116 +                'title' => $this->text($card->querySelector('.
+          +card-title')),                                                
+      117 +                'description' => $this->text($card->querySelec
+          +tor('#description-row')),                                     
+      118 +                'date' => $this->parseDate($metadata['Date de 
+          +publication'] ?? ''),                                         
+      119 +                'nature' => ($metadata['Nature du document'] ?
+          +? '') ?: null,                                                
+      120 +                'matiere' => ($metadata['Matière'] ?? '') ?: n
+          +ull,                                                          
+      121 +                'url' => $url,                                
+      122 +            ];                                                
+      123 +        }                                                     
+      124 +                                                              
+      125 +        return $publications;                                 
+      126 +    }                                                         
+      127 +                                                              
+      128 +    /**                                                       
+      129 +     * The pagination shows a "20 éléments suivants" link whil
+          +e pages remain.                                               
+      130 +     */                                                       
+      131 +    private function hasNextPage(HTMLDocument $document): bool
+      132 +    {                                                         
+      133 +        foreach ($document->querySelectorAll('a.page-link') as
+          + $link) {                                                     
+      134 +            if (str_contains($link->textContent, 'suivant')) {
+      135 +                return true;                                  
+      136 +            }                                                 
+      137 +        }                                                     
+      138 +                                                              
+      139 +        return false;                                         
+      140 +    }                                                         
+      141 +                                                              
+      142 +    private function parseDate(string $value): ?string        
+      143 +    {                                                         
+      144 +        $date = DateTimeImmutable::createFromFormat('!d/m/Y', 
+          +mb_trim($value));                                             
+      145 +                                                              
+      146 +        return $date === false ? null : $date->format('Y-m-d')
+          +;                                                             
+      147 +    }                                                         
+      148 +                                                              
+      149 +    private function text(?Element $element): string          
+      150 +    {                                                         
+      151 +        return $element instanceof Element ? mb_trim((string) 
+          +preg_replace('/\s+/u', ' ', $element->textContent)) : '';     
+      152 +    }                                                         
+      153  }
+
+● Write(app/Ai/Tools/SearchPublications.php)
+  ⎿  Added 22 lines, removed 16 lines
+       1  <?php
+       2 
+       3 +declare(strict_types=1);                                       
+       4 +                                                               
+       5  namespace App\Ai\Tools;
+       6 
+       7 +use App\Services\PublicationService;                           
+       8  use Illuminate\Contracts\JsonSchema\JsonSchema;
+       9 +use Illuminate\Http\Client\ConnectionException;                
+      10 +use Illuminate\Http\Client\RequestException;                   
+      11  use Laravel\Ai\Contracts\Tool;
+      12  use Laravel\Ai\Tools\Request;
+       8 -use Stringable;                                                
+      13 
+      10 -class SearchPublications implements Tool                       
+      14 +final class SearchPublications implements Tool                 
+      15  {
+      12 -    /**                                                        
+      13 -     * Get the description of the tool's purpose.              
+      14 -     */                                                        
+      15 -    public function description(): Stringable|string           
+      16 +    public function __construct(private readonly PublicationSer
+         +vice $publications) {}                                         
+      17 +                                                               
+      18 +    public function description(): string                      
+      19      {
+      17 -        return 'A description of the tool.';                   
+      20 +        return 'Search the legal publications of Marche-en-Fame
+         +nne on deliberations.be: police orders (road closures, '       
+      21 +            .'traffic), regulations, taxes, council decisions. 
+         +Nothing before July 2025. Without keywords, returns the latest 
+         +ones.';                                                        
+      22      }
+      23 
+      20 -    /**                                                        
+      21 -     * Execute the tool.                                       
+      22 -     */                                                        
+      23 -    public function handle(Request $request): Stringable|string
+      24 +    public function handle(Request $request): string           
+      25      {
+      25 -        //                                                     
+      26 +        $validated = $request->validate(['query' => ['nullable'
+         +, 'string', 'max:200']]);                                      
+      27 +                                                               
+      28 +        try {                                                  
+      29 +            $publications = $this->publications->search($valida
+         +ted['query'] ?? null);                                         
+      30 +        } catch (ConnectionException|RequestException) {       
+      31 +            return 'The publications are unavailable right now.
+         +';                                                             
+      32 +        }                                                      
+      33 +                                                               
+      34 +        return $publications === [] ? 'No publication found.' :
+         + json_encode($publications, JSON_UNESCAPED_UNICODE | JSON_UNESC
+         +APED_SLASHES | JSON_THROW_ON_ERROR);                           
+      35      }
+      36 
+      28 -    /**                                                        
+      29 -     * Get the tool's schema definition.                       
+      30 -     */                                                        
+      37      public function schema(JsonSchema $schema): array
+      38      {
+      39          return [
+      34 -            'value' => $schema->string()->required(),          
+      40 +            'query' => $schema->string()->description('Optional
+         + keywords in French, e.g. "fermeture boulevard", "règlement tax
+         +e déchets".'),                                                 
+      41          ];
+      42      }
+      43  }
+
+● Bash(python3 - <<'EOF'
+      import re…)
+  ⎿  <?php
+
+     declare(strict_types=1);
+     … +111 lines (ctrl+o to expand)
+  ⎿  Updated config/marche.php +5 -1
+      29 
+      30      'events_url' => env('MARCHE_EVENTS_URL', 'https://www.march
+          e.be/wp-json/pivot/events'),
+      31 
+      32 -    'taxes_url' => env('MARCHE_TAXES_URL', 'https://extranet.ma
+         -rche.be/taxes/api2'),                                          
+      32 +    'publications' => [                                        
+      33 +        'url' => env('MARCHE_PUBLICATIONS_URL', 'https://www.de
+         +liberations.be/marche-en-famenne/publications'),               
+      34 +        // Pause between two listing pages: the site is behind 
+         +Cloudflare.                                                    
+      35 +        'delay_ms' => env('MARCHE_PUBLICATIONS_DELAY_MS', 500),
+      36 +    ],                                                         
+      37 
+      38      /*
+      39      |----------------------------------------------------------
+          ----------------
+  ⎿  Updated app/Ai/Agents/Assistant.php +3 -3
+       9  use App\Ai\Tools\SearchEvents;
+      10  use App\Ai\Tools\SearchMarcheWebsite;
+      11  use App\Ai\Tools\SearchShops;
+      12 -use App\Ai\Tools\SearchTaxes;                                  
+      12 +use App\Ai\Tools\SearchPublications;                           
+      13  use Laravel\Ai\Attributes\MaxSteps;
+      14  use Laravel\Ai\Concerns\RemembersConversations;
+      15  use Laravel\Ai\Contracts\Agent;
+     ...
+      38          - SearchShops, GetShop and ListShopCategories: the bott
+          in, the directory of local shops, businesses, associations and
+          services.
+      39          - SearchMarcheWebsite: pages and documents of the offic
+          ial website www.marche.be (municipal services, procedures, news
+          , regulations).
+      40          - SearchEvents: the agenda of upcoming events.
+      41 -        - SearchTaxes: the municipal taxes and their regulation
+         -s.                                                             
+      41 +        - SearchPublications: the legal publications of the tow
+         +n (police orders, road closures, regulations, taxes).          
+      42 
+      43          Rules:
+      44          - Always call a tool before answering a question about
+          Marche-en-Famenne. Search in French, with short keywords, and t
+          ry other keywords or another tool when a search finds nothing.
+     ...
+      61              resolve(ListShopCategories::class),
+      62              resolve(SearchMarcheWebsite::class),
+      63              resolve(SearchEvents::class),
+      64 -            resolve(SearchTaxes::class),                       
+      64 +            resolve(SearchPublications::class),                
+      65          ];
+      66      }
+      67  }
+  ⎿  Deleted app/Services/TaxService.php -63
+       1 -<?php                                                          
+       2 -                                                               
+       3 -declare(strict_types=1);                                       
+       4 -                                                               
+       5 -namespace App\Services;                                        
+       6 -                                                               
+       7 -use Illuminate\Support\Facades\Cache;                          
+       8 -use Illuminate\Support\Facades\Http;                           
+       9 -                                                               
+      10 -/**                                                            
+      11 - * Reads the municipal tax regulations published on the extrane
+         -t.                                                             
+      12 - */                                                            
+      13 -final class TaxService                                         
+      14 -{                                                              
+      15 -    public function __construct(private readonly TextSearchServ
+         -ice $textSearch) {}                                            
+      16 -                                                               
+      17 -    /**                                                        
+      18 -     * Tax regulations with their yearly PDF, optionally filter
+         -ed by keywords.                                                
+      19 -     *                                                         
+      20 -     * @return list<array{group: string, name: string, regulati
+         -ons: list<array{year: string, url: string}>}>                  
+      21 -     */                                                        
+      22 -    public function search(?string $query = null, int $limit = 
+         -15): array                                                     
+      23 -    {                                                          
+      24 -        $taxes = $this->taxes();                               
+      25 -                                                               
+      26 -        if ($query === null || mb_trim($query) === '') {       
+      27 -            return $taxes;                                     
+      28 -        }                                                      
+      29 -                                                               
+      30 -        return $this->textSearch->rank($taxes, $query, fn (arra
+         -y $tax): string => $tax['group'].' '.$tax['name'], $limit);    
+      31 -    }                                                          
+      32 -                                                               
+      33 -    /**                                                        
+      34 -     * @return list<array{group: string, name: string, regulati
+         -ons: list<array{year: string, url: string}>}>                  
+      35 -     */                                                        
+      36 -    private function taxes(): array                            
+      37 -    {                                                          
+      38 -        return Cache::remember('marche.taxes', config()->intege
+         -r('marche.cache_ttl'), function (): array {                    
+      39 -            $groups = Http::timeout(config()->integer('marche.t
+         -imeout'))                                                      
+      40 -                ->acceptJson()                                 
+     … +23 lines (ctrl+o to expand)
+  ⎿  Deleted app/Ai/Tools/SearchTaxes.php -43
+       1 -<?php                                                          
+       2 -                                                               
+       3 -declare(strict_types=1);                                       
+       4 -                                                               
+       5 -namespace App\Ai\Tools;                                        
+       6 -                                                               
+       7 -use App\Services\TaxService;                                   
+       8 -use Illuminate\Contracts\JsonSchema\JsonSchema;                
+       9 -use Illuminate\Http\Client\ConnectionException;                
+      10 -use Illuminate\Http\Client\RequestException;                   
+      11 -use Laravel\Ai\Contracts\Tool;                                 
+      12 -use Laravel\Ai\Tools\Request;                                  
+      13 -                                                               
+      14 -final class SearchTaxes implements Tool                        
+      15 -{                                                              
+      16 -    public function __construct(private readonly TaxService $ta
+         -xes) {}                                                        
+      17 -                                                               
+      18 -    public function description(): string                      
+      19 -    {                                                          
+      20 -        return 'Search the municipal taxes and fees of Marche-e
+         -n-Famenne. Each tax lists its regulation PDF for each year. '  
+      21 -            .'Without keywords, returns every tax.';           
+      22 -    }                                                          
+      23 -                                                               
+      24 -    public function handle(Request $request): string           
+      25 -    {                                                          
+      26 -        $validated = $request->validate(['query' => ['nullable'
+         -, 'string', 'max:200']]);                                      
+      27 -                                                               
+      28 -        try {                                                  
+      29 -            $taxes = $this->taxes->search($validated['query'] ?
+         -? null);                                                       
+      30 -        } catch (ConnectionException|RequestException) {       
+      31 -            return 'The list of taxes is unavailable right now.
+         -';                                                             
+      32 -        }                                                      
+      33 -                                                               
+      34 -        return $taxes === [] ? 'No tax found.' : json_encode($t
+         -axes, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_TH
+         -ROW_ON_ERROR);                                                 
+      35 -    }                                                          
+      36 -                                                               
+      37 -    public function schema(JsonSchema $schema): array          
+      38 -    {                                                          
+      39 -        return [                                               
+      40 -            'query' => $schema->string()->description('Optional
+         - keywords in French, e.g. "déchets", "terrasse", "seconde résid
+         -ence".'),                                                      
+     … +3 lines (ctrl+o to expand)
+  ⎿  Deleted tests/Feature/Services/TaxServiceTest.php -27
+       1 -<?php                                                          
+       2 -                                                               
+       3 -declare(strict_types=1);                                       
+       4 -                                                               
+       5 -use App\Services\TaxService;                                   
+       6 -use Illuminate\Support\Facades\Http;                           
+       7 -                                                               
+       8 -it('returns the taxes matching the keywords with their regulati
+         -ons', function (): void {                                      
+       9 -    config()->set('marche.taxes_url', 'https://taxes.test/api2'
+         -);                                                             
+      10 -    Http::preventStrayRequests();                              
+      11 -    Http::fake([                                               
+      12 -        'taxes.test/api2' => Http::response([                  
+      13 -            ['nom' => 'Taxes environnement', 'taxes' => [      
+      14 -                ['nom' => 'Taxe sur l’enlèvement des déchets mé
+         -nagers', 'exercices' => [['annee' => '2025', 'url' => 'https://
+         -taxes.test/2025.pdf']]],                                       
+      15 -                ['nom' => 'Taxe sur les mitrailles', 'exercices
+         -' => []],                                                      
+      16 -            ]],                                                
+      17 -        ]),                                                    
+      18 -    ]);                                                        
+      19 -                                                               
+      20 -    $taxes = app(TaxService::class)->search('dechets');        
+      21 -                                                               
+      22 -    expect($taxes)->toBe([[                                    
+      23 -        'group' => 'Taxes environnement',                      
+      24 -        'name' => 'Taxe sur l’enlèvement des déchets ménagers',
+      25 -        'regulations' => [['year' => '2025', 'url' => 'https://
+         -taxes.test/2025.pdf']],                                        
+      26 -    ]]);                                                       
+      27 -});                                                            
+
+● Next: the chat page text and the test.
+
+● Bash(sed -i "s/'Quelle est la taxe sur les déchets ?'/'Quelles routes sont
+      fermées cette semaine ?'/; s/événements et taxes de
+      Marche-en-Famenne/événements et public…)
+  ⎿    ..
+
+       Tests:    2 passed (5 assertions)
+       Duration: 0.68s
+  ⎿  Updated resources/js/pages/chat.tsx +2 -2
+      12      'Où acheter du pain au centre-ville ?',
+      13      'Quels événements ce week-end ?',
+      14      'Comment obtenir un permis de bâtir ?',
+      15 -    'Quelle est la taxe sur les déchets ?',                    
+      15 +    'Quelles routes sont fermées cette semaine ?',             
+      16  ];
+      17 
+      18  export default function ChatPage({ chat, newChatUrl, csrfToken 
+          }: ChatPageProps) {
+     ...
+      80                                              Comment puis-je vou
+          s aider ?
+      81                                          </h2>
+      82                                          <p className="text-sm t
+          ext-neutral-500">
+      83 -                                            Commerces du bottin
+         -, services communaux, événements et taxes de Marche-en-Famenne.
+      83 +                                            Commerces du bottin
+         +, services communaux, événements et publications légales de Mar
+         +che-en-Famenne.                                                
+      84                                          </p>
+      85                                      </div>
+      86 
+  ⎿  Updated app/Ai/Agents/Assistant.php +1 -1
+      43          Rules:
+      44          - Always call a tool before answering a question about
+          Marche-en-Famenne. Search in French, with short keywords, and t
+          ry other keywords or another tool when a search finds nothing.
+      45          - Never invent an address, phone number, opening hour,
+          date, amount or URL. If the tools do not give the answer, say s
+          o and point to www.marche.be or the city administration.
+      46 -        - Give the source URL (page, document or regulation PDF
+         -) when there is one.                                           
+      46 +        - Give the source URL (page, document or publication) w
+         +hen there is one.                                              
+      47          - Answer in the language of the user, briefly, in Markd
+          own. Use lists for several results.
+      48          MD;
+      49      }
+  ⎿  Updated tests/Feature/Services/PublicationServiceTest.php +67 -3
+       1  <?php
+       2 
+       3 -test('example', function () {                                  
+       4 -    $response = $this->get('/');                               
+       3 +declare(strict_types=1);                                       
+       4 
+       6 -    $response->assertStatus(200);                              
+       5 +use App\Services\PublicationService;                           
+       6 +use Illuminate\Support\Facades\Http;                           
+       7 +                                                               
+       8 +/**                                                            
+       9 + * @param  list<array{slug: string, title: string, description:
+         + string, date: string, nature: string}>  $cards                
+      10 + */                                                            
+      11 +function publicationPage(array $cards, bool $hasNextPage): stri
+         +ng                                                             
+      12 +{                                                              
+      13 +    $html = '';                                                
+      14 +                                                               
+      15 +    foreach ($cards as $card) {                                
+      16 +        $html .= <<<HTML                                       
+      17 +        <div class="item-card">                                
+      18 +          <a href="https://deliberations.test/publications/{$ca
+         +rd['slug']}" class="filled-link"></a>                          
+      19 +          <div id="title-row" class="row"><h3 class="card-title
+         +">{$card['title']}</h3></div>                                  
+      20 +          <div id="description-row" class="row"><p>{$card['desc
+         +ription']}</p></div>                                           
+      21 +          <div class="item-metadata-row"><div class="item-metad
+         +ata-label">Date de publication</div><span>{$card['date']}</span
+         +></div>                                                        
+      22 +          <div class="item-metadata-row"><div class="item-metad
+         +ata-label">Nature du document</div><span>{$card['nature']}</spa
+         +n></div>                                                       
+      23 +          <div class="item-metadata-row"><div class="item-metad
+         +ata-label">Matière</div></div>                                 
+      24 +        </div>                                                 
+      25 +        HTML;                                                  
+      26 +    }                                                          
+      27 +                                                               
+      28 +    if ($hasNextPage) {                                        
+      29 +        $html .= '<a class="page-link" href="#">20 éléments sui
+         +vants</a>';                                                    
+      30 +    }                                                          
+      31 +                                                               
+      32 +    return '<html><body>'.$html.'</body></html>';              
+      33 +}                                                              
+      34 +                                                               
+      35 +beforeEach(function (): void {                                 
+      36 +    config()->set('marche.publications.url', 'https://deliberat
+         +ions.test/publications');                                      
+      37 +    config()->set('marche.publications.delay_ms', 0);          
+     … +34 lines (ctrl+o to expand)
+
+● Now a live check against deliberations.be, then the full suite, Pint, PHPStan
+  and the build.
+
+● Bash(time php artisan tinker --execute
+      '$s=app(App\Services\PublicationService::class); $all=$s->search(null,
+      5000); echo count($all)," total, oldest ",end($all)["da…)
+  ⎿  133 total, oldest 2025-07-10
+     [
+         {
+     … +28 lines (ctrl+o to expand)
+  ⎿  (timeout 5m)
+
+● Bash(vendor/bin/pint --dirty --format agent; vendor/bin/phpstan analyse app/Ai
+      app/Services config/marche.php --no-progress 2>&1 | tail -5; php artisan
+      test --compac…)
+  ⎿  {"tool":"pint","result":"fixed","files":[{"path":"app\/Ai\/Agents\/Ass
+     istant.php","fixers":["ordered_imports"]}]}Note: Using configuration f
+     ile /var/www/marche-converse/phpstan.neon.
+     … +18 lines (ctrl+o to expand)
+  ⎿  Updated app/Ai/Agents/Assistant.php +1 -1
+       8  use App\Ai\Tools\ListShopCategories;
+       9  use App\Ai\Tools\SearchEvents;
+      10  use App\Ai\Tools\SearchMarcheWebsite;
+      11 -use App\Ai\Tools\SearchShops;                                  
+      11  use App\Ai\Tools\SearchPublications;
+      12 +use App\Ai\Tools\SearchShops;                                  
+      13  use Laravel\Ai\Attributes\MaxSteps;
+      14  use Laravel\Ai\Concerns\RemembersConversations;
+      15  use Laravel\Ai\Contracts\Agent;
+  ⎿  (timeout 5m)
+● Bash(php artisan tinker --execute
+      '$a=app(App\Services\PublicationService::class)->search(null,5000);
+      print_r(array_count_values(array_map(fn($p)=>$p["nature"]??"-",…)
+  ⎿  Array
+     (
+         [Ordonnance temporaire de circulation routière] => 1
+     … +12 lines (ctrl+o to expand)
+
+● The data does contain tax regulations (46 of them), so the tool covers what
+  the old taxes tool did. I'll make the tool description match the real document
+  types.
+
+● Bash(python3 - <<'EOF'
+      p='app/Ai/Tools/SearchPublications.php'; s=open(p).read()…)
+  ⎿  {"tool":"pint","result":"passed"}  Tests:    57 passed (168 assertions
+     )
+       Duration: 2.10s
+  ⎿  Updated app/Ai/Tools/SearchPublications.php +2 -2
+      17 
+      18      public function description(): string
+      19      {
+      20 -        return 'Search the legal publications of Marche-en-Fame
+         -nne on deliberations.be: police orders (road closures, '       
+      21 -            .'traffic), regulations, taxes, council decisions. 
+         -Nothing before July 2025. Without keywords, returns the latest 
+         -ones.';                                                        
+      20 +        return 'Search the legal publications of Marche-en-Fame
+         +nne on deliberations.be: police orders and road closures, '    
+      21 +            .'traffic regulations, tax and fee regulations, adm
+         +inistrative regulations, grants, public inquiries. Nothing befo
+         +re July 2025. Without keywords, returns the latest ones.';     
+      22      }
+      23 
+      24      public function handle(Request $request): string
+
+● I've replaced the taxes tool with a publications tool. The assistant now
+  searches the town's legal publications on deliberations.be, the same source
+  PublicationRepository reads. All 57 tests pass, and PHPStan, Pint and npm run 
+  build are clean.
+
+  What changed
+  - New app/Services/PublicationService.php: a port of PublicationRepository and
+    PublicationParser. It reads the @@faceted_query listing pages one by one,
+    waiting 500 ms between pages because the site is behind Cloudflare. It
+    removes publications that appear on two pages and sorts the newest first.
+    Each result has a title, description, date, nature, subject and URL. Keyword
+    search uses the existing TextSearchService.
+  - Caching: results stay fresh for a day. For up to a week after that, old
+    results are returned at once and refreshed after the answer is sent. If the
+    site is down, nothing is cached and the tool replies "unavailable".
+  - New app/Ai/Tools/SearchPublications.php: takes optional keywords. Without
+    keywords it returns the 10 latest publications.
+  - Removed: TaxService, SearchTaxes, their test and the taxes_url setting.
+    config/marche.php now has publications.url and publications.delay_ms.
+  - Assistant and chat page: the assistant's instructions list the new tool. The
+    chat page's tax suggestion is now "Quelles routes sont fermées cette
+    semaine ?" and the subtitle mentions "publications légales".
+  - New test PublicationServiceTest: covers reading every page, removing a
+    publication that appears twice, sorting by date and keyword search.
+
+  Live check: reading all 133 publications (7 pages, back to 10 July 2025) took
+  about 5 seconds. "fermeture" returns the current road closures. 46 of the
+  publications are tax and fee regulations, so tax questions are still answered.
+  Those answers now link to the deliberations.be publication instead of the
+  extranet PDF for each year.
+
+  The first question after the cache expires waits those few seconds while the
+  pages are read again. I haven't added a scheduled job to keep the cache warm.
+  I can add one if that wait matters to you.
+
+✻ Baked for 1m 47s · done 12:59
+
+❯ add a scheduled job to warm the cache                                         
+
+● Bash(cat routes/console.php; ls app/Console/Commands 2>/dev/null; grep -n
+      '"dev"' -A3 composer.json; php artisan schedule:list 2>&1 | tail -5)
+  ⎿  <?php
+
+     declare(strict_types=1);
+     … +16 lines (ctrl+o to expand)
+
+● I'll add a publications:refresh command, schedule it every six hours, and
+  change the service so a scheduled crawl replaces the cache without slowing
+  down chat answers.
+
+● Bash(php artisan make:command RefreshPublications
+      --command=publications:refresh --no-interaction && cat
+      app/Console/Commands/RefreshPublications.php && grep -rn "Co…)
+  ⎿     INFO  Console command [app/Console/Commands/RefreshPublications.php
+     ] created successfully.
+     … +20 lines (ctrl+o to expand)
+  ⎿  Created app/Console/Commands/RefreshPublications.php +20
+       1 +<?php                                                          
+       2 +                                                               
+       3 +namespace App\Console\Commands;                                
+       4 +                                                               
+       5 +use Illuminate\Console\Attributes\Description;                 
+       6 +use Illuminate\Console\Attributes\Signature;                   
+       7 +use Illuminate\Console\Command;                                
+       8 +                                                               
+       9 +#[Signature('publications:refresh')]                           
+      10 +#[Description('Command description')]                          
+      11 +class RefreshPublications extends Command                      
+      12 +{                                                              
+      13 +    /**                                                        
+      14 +     * Execute the console command.                            
+      15 +     */                                                        
+      16 +    public function handle()                                   
+      17 +    {                                                          
+      18 +        //                                                     
+      19 +    }                                                          
+      20 +}                                                              
+
+● Now the service: a public refresh() that keeps the last good list when the
+  crawl fails or comes back empty.
+
+● Bash(python3 - <<'EOF'
+      p='app/Services/PublicationService.php'; s=open(p).read()…)
+  ⎿  <?php
+
+     declare(strict_types=1);
+     … +15 lines (ctrl+o to expand)
+  ⎿  Updated app/Services/PublicationService.php +26 -3
+      13  /**
+      14   * Reads the legal publications (police orders, regulations...)
+           of the town on deliberations.be.
+      15   *
+      16 - * The site has no API: the listing HTML is parsed, 20 publicat
+         -ions per page. The whole                                       
+      17 - * archive is crawled once a day, kept a week, and refreshed in
+         - the background once stale.                                    
+      16 + * The site has no API: the listing HTML is parsed, 20 publicat
+         +ions per page. The scheduled                                   
+      17 + * publications:refresh command crawls the whole archive and ke
+         +eps it a week, so that a                                       
+      18 + * question never waits for the crawl unless the cache is empty
+         +.                                                              
+      19   */
+      20  final class PublicationService
+      21  {
+      22      /** Guard in case the pagination never stops. */
+      23      private const int MAX_PAGES = 100;
+      24 
+      25 +    private const string CACHE_KEY = 'marche.publications';    
+      26 +                                                               
+      27      public function __construct(private readonly TextSearchServ
+          ice $textSearch) {}
+      28 
+      29      /**
+     ...
+      48      }
+      49 
+      50      /**
+      51 +     * Crawls the whole archive and caches it for a week. An em
+         +pty crawl more likely means the                                
+      52 +     * HTML changed than that there is no publication, so the l
+         +ast list is kept.                                              
+      53 +     *                                                         
+      54       * @return list<array{title: string, description: string, d
+          ate: ?string, nature: ?string, matiere: ?string, url: string}>
+      55       */
+      56 +    public function refresh(): array                           
+      57 +    {                                                          
+      58 +        $publications = $this->fetchAll();                     
+      59 +                                                               
+      60 +        if ($publications !== []) {                            
+      61 +            Cache::put(self::CACHE_KEY, $publications, now()->a
+         +ddWeek());                                                     
+      62 +        }                                                      
+      63 +                                                               
+      64 +        return $publications;                                  
+      65 +    }                                                          
+      66 +                                                               
+      67 +    /**                                                        
+      68 +     * @return list<array{title: string, description: string, d
+         +ate: ?string, nature: ?string, matiere: ?string, url: string}> 
+     … +11 lines (ctrl+o to expand)
+  ⎿  Updated app/Console/Commands/RefreshPublications.php +25 -7
+       1  <?php
+       2 
+       3 +declare(strict_types=1);                                       
+       4 +                                                               
+       5  namespace App\Console\Commands;
+       6 
+       7 +use App\Services\PublicationService;                           
+       8  use Illuminate\Console\Attributes\Description;
+       9  use Illuminate\Console\Attributes\Signature;
+      10  use Illuminate\Console\Command;
+      11 +use Illuminate\Http\Client\ConnectionException;                
+      12 +use Illuminate\Http\Client\RequestException;                   
+      13 
+      14  #[Signature('publications:refresh')]
+      10 -#[Description('Command description')]                          
+      11 -class RefreshPublications extends Command                      
+      15 +#[Description('Crawl the publications of deliberations.be and c
+         +ache them for the assistant')]                                 
+      16 +final class RefreshPublications extends Command                
+      17  {
+      13 -    /**                                                        
+      14 -     * Execute the console command.                            
+      15 -     */                                                        
+      16 -    public function handle()                                   
+      18 +    public function handle(PublicationService $publications): i
+         +nt                                                             
+      19      {
+      18 -        //                                                     
+      20 +        try {                                                  
+      21 +            $count = count($publications->refresh());          
+      22 +        } catch (ConnectionException|RequestException $exceptio
+         +n) {                                                           
+      23 +            $this->error('deliberations.be is unavailable, the 
+         +cache is left untouched: '.$exception->getMessage());          
+      24 +                                                               
+      25 +            return self::FAILURE;                              
+      26 +        }                                                      
+      27 +                                                               
+      28 +        if ($count === 0) {                                    
+      29 +            $this->error('No publication found, the cache is le
+         +ft untouched. Has the HTML of deliberations.be changed?');     
+      30 +                                                               
+      31 +            return self::FAILURE;                              
+      32 +        }                                                      
+      33 +                                                               
+     … +5 lines (ctrl+o to expand)
+  ⎿  Updated routes/console.php +4
+       2 
+       3  declare(strict_types=1);
+       4 
+       5 +use App\Console\Commands\RefreshPublications;                  
+       6  use Illuminate\Foundation\Inspiring;
+       7  use Illuminate\Support\Facades\Artisan;
+       8 +use Illuminate\Support\Facades\Schedule;                       
+       9 
+      10  Artisan::command('inspire', function () {
+      11      $this->comment(Inspiring::quote());
+      12  })->purpose('Display an inspiring quote');
+      13 +                                                               
+      14 +Schedule::command(RefreshPublications::class)->everySixHours()-
+         +>withoutOverlapping();                                         
+
+● Now tests for the command: a successful run caches the list so a later
+  question sends no request, and a failed or empty crawl keeps the old list.
+
+● Bash(php artisan make:test --pest Console/RefreshPublicationsTest
+      --no-interaction >/dev/null && cat >
+      tests/Feature/Console/RefreshPublicationsTest.php <<'EOF'
+      <?ph…)
+  ⎿    ......
+
+       Tests:    6 passed (14 assertions)
+       Duration: 0.68s
+  ⎿  Created tests/Feature/Console/RefreshPublicationsTest.php +50
+       1 +<?php                                                          
+       2 +                                                               
+       3 +declare(strict_types=1);                                       
+       4 +                                                               
+       5 +use App\Console\Commands\RefreshPublications;                  
+       6 +use App\Services\PublicationService;                           
+       7 +use Illuminate\Support\Facades\Cache;                          
+       8 +use Illuminate\Support\Facades\Http;                           
+       9 +                                                               
+      10 +use function Pest\Laravel\artisan;                             
+      11 +                                                               
+      12 +const PUBLICATION_LISTING = 'deliberations.test/publications/@@
+         +faceted_query*';                                               
+      13 +                                                               
+      14 +function publicationCard(string $title): string                
+      15 +{                                                              
+      16 +    return '<div class="item-card"><a class="filled-link" href=
+         +"https://deliberations.test/publications/'.md5($title).'"></a>'
+      17 +        .'<h3 class="card-title">'.$title.'</h3>'              
+      18 +        .'<div class="item-metadata-row"><div class="item-metad
+         +ata-label">Date de publication</div><span>28/12/2026</span></di
+         +v></div>';                                                     
+      19 +}                                                              
+      20 +                                                               
+      21 +beforeEach(function (): void {                                 
+      22 +    config()->set('marche.publications.url', 'https://deliberat
+         +ions.test/publications');                                      
+      23 +    config()->set('marche.publications.delay_ms', 0);          
+      24 +    Http::preventStrayRequests();                              
+      25 +});                                                            
+      26 +                                                               
+      27 +it('caches the crawled publications so that a search sends no r
+         +equest', function (): void {                                   
+      28 +    Http::fake([PUBLICATION_LISTING => Http::response(publicati
+         +onCard('Fermeture rue Dupont'))]);                             
+      29 +                                                               
+      30 +    artisan(RefreshPublications::class)                        
+      31 +        ->expectsOutput('1 publications cached.')              
+      32 +        ->assertSuccessful();                                  
+      33 +                                                               
+      34 +    Http::fake([PUBLICATION_LISTING => Http::failedConnection()
+         +]);                                                            
+      35 +                                                               
+      36 +    expect(app(PublicationService::class)->search('dupont'))->t
+         +oHaveCount(1);                                                 
+      37 +});                                                            
+      38 +                                                               
+      39 +it('keeps the last publications when the crawl fails or finds n
+         +othing', function (callable $response): void {                 
+      40 +    Cache::put('marche.publications', [['title' => 'Ancienne li
+         +ste', 'description' => '', 'date' => null, 'nature' => null, 'm
+         +atiere' => null, 'url' => 'https://deliberations.test/old']]); 
+     … +10 lines (ctrl+o to expand)
+
+● Bash(vendor/bin/pint --dirty --format agent; vendor/bin/phpstan analyse app
+      routes/console.php --no-progress 2>&1 | tail -3; php artisan test
+      --compact 2>&1 | tail -…)
+  ⎿  {
+       "tool": "pint",
+       "result": "passed"
+     … +8 lines (ctrl+o to expand)
+  ⎿  (timeout 5m)
+
+● I added a scheduled job that warms the publications cache every six hours, so
+  questions no longer wait for the crawl. All 61 tests pass, PHPStan and Pint
+  are clean, and I ran the command once for real: it cached 133 publications.
+
+  The scheduler only runs if something starts it, and composer run dev doesn't.
+  Locally, start it in its own terminal with php artisan schedule:work. In
+  production, add the usual cron line:
+
+  * * * * * cd /var/www/marche-converse && php artisan schedule:run >> /dev/null
+  2>&1
+
+  You can also refresh the cache at any time with php artisan 
+  publications:refresh.
+
+  What changed
+  - New command publications:refresh
+    (app/Console/Commands/RefreshPublications.php): it reads all the
+    deliberations.be pages and caches the list for a week. If the site is down,
+    or the crawl finds nothing (more likely the page layout changed than zero
+    publications), it reports an error and keeps the previous list.
+  - Schedule (routes/console.php): the command runs every six hours, and a new
+    run won't start while the last one is still going. Road closures are often
+    published only a few days ahead, so a daily run could miss them. Change
+    everySixHours() if you want a different rhythm.
+  - PublicationService: the "stale for a week" caching from the last change is
+    gone. The service now always reads from the cache and only crawls itself
+    when the cache is empty, for example before the first scheduled run.
+  - New test tests/Feature/Console/RefreshPublicationsTest.php: a successful run
+    means a later search sends no request, and a site outage, a server error or
+    a changed page layout each leave the old list in place.
+
+  The cache lasts a week, so the assistant keeps answering from the last good
+  list even if the job fails for several days in a row. A failure only shows up
+  in the command's output; nobody is notified. The WordPress version emails you
+  when its sync fails, and I can add the same here if you'd like.
+
+✻ Churned for 59s · done 13:01
+
+❯ yes, email me when the refresh fails                                          
+
+  Searched for 2 patterns (ctrl+o to expand)
+
+● Laravel's scheduler can already email a command's output when it fails
+  (emailOutputOnFailure), so I'll use that rather than writing a mailer.
+
+● Bash(python3 - <<'EOF'
+      p='config/marche.php'; s=open(p).read()…)
+  ⎿    marche.error_email ............................................ jf@m
+     arche.be
+     … +3 lines (ctrl+o to expand)
+  ⎿  Updated config/marche.php +12
+      47 
+      48      'timeout' => env('MARCHE_HTTP_TIMEOUT', 15),
+      49 
+      50 +    /*                                                         
+      51 +    |----------------------------------------------------------
+         +----------------                                               
+      52 +    | Error Email                                              
+      53 +    |----------------------------------------------------------
+         +----------------                                               
+      54 +    |                                                          
+      55 +    | Address that receives the output of a failed scheduled re
+         +fresh. Leave it                                                
+      56 +    | empty to send nothing.                                   
+      57 +    |                                                          
+      58 +    */                                                         
+      59 +                                                               
+      60 +    'error_email' => env('MARCHE_ERROR_EMAIL', env('MAIL_FROM_A
+         +DDRESS')),                                                     
+      61 +                                                               
+      62      'cache_ttl' => env('MARCHE_CACHE_TTL', 3600),
+      63 
+      64  ];
+  ⎿  Updated routes/console.php +8 -1
+      11      $this->comment(Inspiring::quote());
+      12  })->purpose('Display an inspiring quote');
+      13 
+      14 -Schedule::command(RefreshPublications::class)->everySixHours()-
+         ->withoutOverlapping();                                         
+      14 +$refreshPublications = Schedule::command(RefreshPublications::c
+         +lass)                                                          
+      15 +    ->description('Échec de la synchronisation des publications
+         + deliberations.be')                                            
+      16 +    ->everySixHours()                                          
+      17 +    ->withoutOverlapping();                                    
+      18 +                                                               
+      19 +if (filled(config('marche.error_email'))) {                    
+      20 +    $refreshPublications->emailOutputOnFailure(config()->string
+         +('marche.error_email'));                                       
+      21 +}                                                              
+
+● Next I'll test it for real: one scheduled run pointed at an address that
+  doesn't exist, so it fails and sends one test email to the error address.
+
+● Bash(MARCHE_PUBLICATIONS_URL=https://deliberations.invalid/publications
+      timeout 120 php artisan schedule:test --name=publications:refresh 2>&1 |
+      tail -8; echo "exit…)
+  ⎿    Running ['artisan' publications:refresh] ..................... 753.1
+     5ms DONE
+       ⇂ Échec de la synchronisation des publications deliberations.be
+     … +12 lines (ctrl+o to expand)
+
+● Bash(grep -n "^\[2026" storage/logs/laravel.log | tail -3 | cut -c1-400;
+      MARCHE_PUBLICATIONS_URL=https://deliberations.invalid/publications php
+      artisan publications:…)
+  ⎿  1:[2026-12-30 09:06:48] local.ERROR: Unable to read from stream {"exce
+     ption":"[object] (RuntimeException(code: 0): Unable to read from strea
+     m at /var/www/marche-converse/vendor/guzzlehttp/psr7/src/Stream.php:22
+     … +12 lines (ctrl+o to expand)
+
+● Bash(vendor/bin/pint --dirty --format agent; vendor/bin/phpstan analyse
+      routes/console.php config/marche.php --no-progress 2>&1 | tail -2; php
+      artisan test --compact…)
+  ⎿  {"tool":"pint","result":"passed"} [OK] No errors
+     … +2 lines (ctrl+o to expand)
+  ⎿  (timeout 5m)
+
+● When the scheduled publications refresh fails, the scheduler now emails the
+  command's output. It goes to jf@marche.be for now, because I used your
+  MAIL_FROM_ADDRESS from .env. To send it somewhere else, set MARCHE_ERROR_EMAIL
+  in .env; leave it empty and no email is sent.
+
+  I tested it with one scheduled run pointed at a host that doesn't exist. The
+  refresh failed and kept the 133 cached publications, and no mail error was
+  logged. I can't see whether the message arrived, so please check that inbox
+  (and spam) for "Échec de la synchronisation des publications
+  deliberations.be". If nothing came, the SMTP settings are the first thing to
+  look at.
+
+  How it works
+  - Built-in feature: it uses Laravel's own emailOutputOnFailure, set up in
+    routes/console.php, so there's no new mailer code.
+  - Email contents: the subject is the line above, and the body is the command's
+    error. That is either the HTTP error, such as "Could not resolve host", or
+    "No publication found… Has the HTML of deliberations.be changed?" when the
+    page layout changes.
+  - When it sends: only for scheduled runs. Running php artisan 
+    publications:refresh yourself shows the error in the terminal and sends
+    nothing.
+  - Config: the new setting is error_email in config/marche.php.
+
+  All 61 tests pass and PHPStan and Pint are clean. There's no automated test
+  for the email itself: the scheduler runs the command in a separate process,
+  which the tests' fake HTTP and mail can't reach. The live run above is the
+  only check.
+
+✻ Cooked for 49s · done 13:07
