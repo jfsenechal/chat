@@ -13,7 +13,7 @@ Artisan::command('inspire', function () {
 
 $refreshPublications = Schedule::command(RefreshPublications::class)
     ->description('Échec de la synchronisation des publications deliberations.be')
-    ->everySixHours()
+    ->weekly()
     ->withoutOverlapping();
 
 if (filled(config('marche.error_email'))) {
