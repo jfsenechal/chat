@@ -31,8 +31,8 @@
             <img src="{{ asset('images/cat.svg') }}" alt="" width="96" height="96" class="mx-auto mb-6">
             <h1 class="text-4xl font-semibold tracking-tight">L'assistant virtuel de Marche-en-Famenne</h1>
             <p class="mx-auto mt-4 max-w-2xl text-lg text-neutral-600 dark:text-neutral-400">
-                Posez vos questions sur la ville : commerces, démarches administratives, agenda des événements
-                ou publications légales. L'assistant cherche la réponse dans les données officielles de la ville
+                Posez vos questions sur la ville : commerces, démarches administratives, agenda des événements,
+                publications légales ou décisions du conseil communal. L'assistant cherche la réponse dans les données officielles de la ville
                 et vous donne le lien vers la source.
             </p>
             <div class="mt-8 flex flex-wrap justify-center gap-3">
@@ -90,6 +90,14 @@
                         Les ordonnances de police, fermetures de voirie, règlements et taxes publiés par la commune.
                     </p>
                     <a href="https://www.deliberations.be/marche-en-famenne/publications" class="mt-3 inline-block text-sm underline">deliberations.be</a>
+                </li>
+                <li class="rounded-lg border border-neutral-200 p-5 dark:border-neutral-800">
+                    <h3 class="font-semibold">Les décisions du conseil communal</h3>
+                    <p class="mt-2 text-sm text-neutral-600 dark:text-neutral-400">
+                        Les points votés en séance depuis avril 2023 : budgets, travaux, marchés publics, subsides,
+                        nominations… ainsi que les projets de décision des prochaines séances.
+                    </p>
+                    <a href="https://www.deliberations.be/marche-en-famenne/decisions" class="mt-3 inline-block text-sm underline">deliberations.be</a>
                 </li>
             </ul>
         </section>
