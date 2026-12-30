@@ -8,7 +8,8 @@
     "nightwatch": false,
     "packages": [
         "filament/filament",
-        "fruitcake/laravel-debugbar"
+        "fruitcake/laravel-debugbar",
+        "filament/blueprint"
     ],
     "sail": false,
     "skills": [
@@ -19,6 +20,9 @@
         "testing-best-practices",
         "tailwindcss-development",
         "filament-development",
+        "filament-security-audit",
+        "planning-filament",
+        "reviewing-filament-plans",
         "debug-using-debugbar"
     ]
 }
