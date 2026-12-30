@@ -14,7 +14,7 @@ use Illuminate\Support\Facades\Http;
  * Reads the legal publications (police orders, regulations...) of the town on deliberations.be.
  *
  * The site has no API: the listing HTML is parsed, 20 publications per page. The scheduled
- * publications:refresh command crawls the whole archive and keeps it a week, so that a
+ * deliberations:refresh command crawls the whole archive and keeps it a week, so that a
  * question never waits for the crawl unless the cache is empty.
  */
 final class PublicationService

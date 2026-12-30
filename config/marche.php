@@ -35,6 +35,12 @@ return [
         'delay_ms' => env('MARCHE_PUBLICATIONS_DELAY_MS', 500),
     ],
 
+    'decisions' => [
+        'url' => env('MARCHE_DECISIONS_URL', 'https://www.deliberations.be/marche-en-famenne/decisions'),
+        // Pause between two listing pages: the site is behind Cloudflare.
+        'delay_ms' => env('MARCHE_DECISIONS_DELAY_MS', 500),
+    ],
+
     /*
     |--------------------------------------------------------------------------
     | HTTP and Cache

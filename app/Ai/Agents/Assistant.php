@@ -6,6 +6,7 @@ namespace App\Ai\Agents;
 
 use App\Ai\Tools\GetShop;
 use App\Ai\Tools\ListShopCategories;
+use App\Ai\Tools\SearchDecisions;
 use App\Ai\Tools\SearchEvents;
 use App\Ai\Tools\SearchMarcheWebsite;
 use App\Ai\Tools\SearchPublications;
@@ -39,6 +40,7 @@ final class Assistant implements Agent, Conversational, HasTools
         - SearchMarcheWebsite: pages and documents of the official website www.marche.be (municipal services, procedures, news, regulations).
         - SearchEvents: the agenda of upcoming events.
         - SearchPublications: the legal publications of the town (police orders, road closures, regulations, taxes).
+        - SearchDecisions: the decisions of the municipal council (budgets, works, contracts, grants, appointments), by session.
 
         Rules:
         - Always call a tool before answering a question about Marche-en-Famenne. Search in French, with short keywords, and try other keywords or another tool when a search finds nothing.
@@ -62,6 +64,7 @@ final class Assistant implements Agent, Conversational, HasTools
             resolve(SearchMarcheWebsite::class),
             resolve(SearchEvents::class),
             resolve(SearchPublications::class),
+            resolve(SearchDecisions::class),
         ];
     }
 }
